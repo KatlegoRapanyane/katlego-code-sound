@@ -1,0 +1,39 @@
+{
+  "name": "katlego-code-sound",
+  "displayName": "Katlego Code Sound",
+  "description": "Plays success and fail sounds based on your code errors — works across all languages",
+  "version": "1.0.0",
+  "publisher": "KatlegoRapanyane",
+  "engines": { "vscode": "^1.110.0" },
+  "categories": ["Other"],
+  "keywords": ["sound", "audio", "errors", "notifications"],
+  "activationEvents": ["*"],
+  "main": "./dist/extension.js",
+  "contributes": {},
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "npm run check-types && npm run lint && node esbuild.js",
+    "watch": "npm-run-all -p watch:*",
+    "watch:esbuild": "node esbuild.js --watch",
+    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+    "package": "npm run check-types && npm run lint && node esbuild.js --production",
+    "check-types": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "22.x",
+    "@types/vscode": "^1.110.0",
+    "@vscode/test-cli": "^0.0.11",
+    "@vscode/test-electron": "^2.5.2",
+    "esbuild": "^0.27.3",
+    "eslint": "^9.39.3",
+    "npm-run-all": "^4.1.5",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.56.1"
+  },
+  "dependencies": {
+    "play-sound": "^1.1.6"
+  }
+}
