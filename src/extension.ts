@@ -16,7 +16,7 @@ function playSuccess(extPath: string) {
     stopAudio();
     const p = path.join(extPath, 'media', 'success_fixed.mp3');
     currentAudio = player.play(p, (err: any) => {
-        if (err) {console.error('Sound error:', err);}
+        if (err) console.error('Sound error:', err);
     });
 }
 
@@ -24,88 +24,60 @@ function playFailed(extPath: string) {
     stopAudio();
     const p = path.join(extPath, 'media', 'failed_fixed.mp3');
     currentAudio = player.play(p, (err: any) => {
-        if (err) {console.error('Sound error:', err);}
+        if (err) console.error('Sound error:', err);
     });
 }
 
-const ERROR_PATTERNS = [
-    /error:/i, /syntaxerror/i, /typeerror/i, /nameerror/i,
-    /valueerror/i, /indexerror/i, /attributeerror/i,
-    /importerror/i, /modulenotfounderror/i, /exception/i,
-    /traceback/i, /npm err/i, /uncaughtexception/i,
-    /compilation failed/i, /build failed/i,
-    /exit code [1-9]/i, /process exited with code [1-9]/i,
-];
-
-const SUCCESS_PATTERNS = [
-    /successfully/i, /compiled successfully/i, /build succeeded/i,
-    /tests passed/i, /server running/i, /listening on/i,
-    /done in/i, /finished/i,
-    /exit code 0/i, /process exited with code 0/i,
-];
+function getErrorCount(): number {
+    let count = 0;
+    vscode.languages.getDiagnostics().forEach(([_, diags]) => {
+        diags.forEach(d => {
+            if (d.severity === vscode.DiagnosticSeverity.Error) {
+                count++;
+            }
+        });
+    });
+    return count;
+}
 
 export function activate(context: vscode.ExtensionContext) {
     console.log('Katlego Code Sound is ACTIVE 🔊');
 
-    // Works for Python, JS, TS, Java, C++, HTML, CSS and more
+    // Only trigger on file SAVE — not on every keystroke
     context.subscriptions.push(
-        vscode.languages.onDidChangeDiagnostics(() => {
-            let errorCount = 0;
-            vscode.languages.getDiagnostics().forEach(([_, diags]) => {
-                diags.forEach(d => {
-                    if (d.severity === vscode.DiagnosticSeverity.Error) {
-                        errorCount++;
-                    }
-                });
-            });
+        vscode.workspace.onDidSaveTextDocument(() => {
+            // Small delay to let diagnostics update after save
+            setTimeout(() => {
+                const errorCount = getErrorCount();
 
-            if (errorCount === 0 && hasErrors) {
+                if (errorCount === 0 && hasErrors) {
+                    // Errors were fixed — play success
+                    playSuccess(context.extensionPath);
+                    hasErrors = false;
+                } else if (errorCount > 0 && !hasErrors) {
+                    // New errors appeared — play fail
+                    playFailed(context.extensionPath);
+                    hasErrors = true;
+                } else if (errorCount === 0 && !hasErrors) {
+                    // Saved with no errors — play success
+                    playSuccess(context.extensionPath);
+                }
+            }, 1500);
+        })
+    );
+
+    // Task runner — plays when you run Python/JS/any task
+    context.subscriptions.push(
+        vscode.tasks.onDidEndTaskProcess(event => {
+            if (event.exitCode === 0) {
                 playSuccess(context.extensionPath);
                 hasErrors = false;
-            } else if (errorCount > 0 && !hasErrors) {
+            } else if (event.exitCode !== undefined && event.exitCode !== 0) {
                 playFailed(context.extensionPath);
                 hasErrors = true;
             }
         })
     );
-
-    // Catches VS Code tasks (build/test/run tasks)
-    context.subscriptions.push(
-        vscode.tasks.onDidEndTaskProcess(event => {
-            if (event.exitCode === 0) {
-                if (hasErrors) {
-                    playSuccess(context.extensionPath);
-                    hasErrors = false;
-                }
-            } else if (event.exitCode !== undefined && event.exitCode !== 0) {
-                if (!hasErrors) {
-                    playFailed(context.extensionPath);
-                    hasErrors = true;
-                }
-            }
-        })
-    );
-
-    // Terminal data — works in VS Code 1.93+
-    if ((vscode.window as any).onDidWriteTerminalData) {
-        context.subscriptions.push(
-            (vscode.window as any).onDidWriteTerminalData((event: any) => {
-                const text = event.data;
-                for (const pattern of ERROR_PATTERNS) {
-                    if (pattern.test(text)) {
-                        if (!hasErrors) { playFailed(context.extensionPath); hasErrors = true; }
-                        return;
-                    }
-                }
-                for (const pattern of SUCCESS_PATTERNS) {
-                    if (pattern.test(text)) {
-                        if (hasErrors) { playSuccess(context.extensionPath); hasErrors = false; }
-                        return;
-                    }
-                }
-            })
-        );
-    }
 }
 
 export function deactivate() { stopAudio(); }
